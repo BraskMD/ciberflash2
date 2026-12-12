@@ -1,6 +1,14 @@
 {
- "dir_png": "D:/Documents/GitHub/ciberflash2/assets/char_costume_template/Piccolo",
- "vanilla": "D:/Documents/GitHub/ciberflash2/assets/char_costume_template/Piccolo_Recolor_SheetOG.png",
+ "dir_png": "D:/Documents/GitHub/ciberflash2/assets/char_costume_template/Spiderman",
+ "vanilla": "D:/Documents/GitHub/ciberflash2/assets/char_costume_template/Spidey_Recolor_Sheet.png",
  "dir_as": "D:/Documents/GitHub/ciberflash2/assets/char_costume",
- "as": "D:/Documents/GitHub/ciberflash2/assets/char_costume/piccolo.as"
+ "as": "D:/Documents/GitHub/ciberflash2/assets/char_costume/spidey.as",
+ "vanillas": {
+  "D:/Documents/GitHub/ciberflash2/assets/char_costume/piccolo.as": "D:/Documents/GitHub/ciberflash2/assets/char_costume_template/Spidey_Recolor_Sheet.png",
+  "D:/Documents/GitHub/ciberflash2/assets/char_costume/spidey.as": "D:/Documents/GitHub/ciberflash2/assets/char_costume_template/Spidey_Recolor_Sheet.png"
+ },
+ "sheet_nueva": {
+  "D:/Documents/GitHub/ciberflash2/assets/char_costume/piccolo.as": false,
+  "D:/Documents/GitHub/ciberflash2/assets/char_costume/spidey.as": false
+ }
 }

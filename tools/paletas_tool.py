@@ -17,7 +17,13 @@ Cómo funciona (verificado con kyo.as, Kyo_Recolor_Sheet.png y Orochi_Kyo.png):
 
 Uso:
   Interfaz:   python paletas_tool.py
-  Consola:    python paletas_tool.py --cli VANILLA.png RECOLOREADA.png archivo.as "Nombre" [--reemplazar] [--forzar]
+  Consola:    python paletas_tool.py --cli VANILLA.png RECOLOREADA.png archivo.as "Nombre" [--reemplazar] [--forzar] [--sheet-nueva]
+
+Sheet nueva:
+  Si le diste mejor separación de colores a un personaje, su plantilla vanilla ya no coincide con la
+  paleta base que tiene el .as. Marca «Sheet nueva» (o usa --sheet-nueva): la herramienta toma los
+  "colors" de la propia plantilla vanilla que elijas en vez de los de la base, y cada paleta nueva
+  los guarda en su entrada. Las paletas que ya tenía el .as no se tocan.
 
 Solo usa la biblioteca estándar de Python (tkinter para la interfaz).
 """
@@ -372,9 +378,11 @@ def _explicar(clave, cols, tiras, tiras_rgb, usadas):
     return txt
 
 
-def analizar(ruta_vanilla, ruta_recoloreada, ruta_as, forzar=False):
+def analizar(ruta_vanilla, ruta_recoloreada, ruta_as, forzar=False, sheet_nueva=False):
     """Valida las tres entradas y calcula la paleta nueva. No escribe nada.
-    forzar=True empareja por posición aunque los colores no coincidan del todo."""
+    forzar=True empareja por posición aunque los colores no coincidan del todo.
+    sheet_nueva=True usa los colores de la propia plantilla vanilla (sheet con otra separación de colores)
+    en vez de exigir que coincidan con la base del .as."""
     texto, _bom = leer_texto(ruta_as)
     entradas = cargar_entradas(texto, os.path.basename(ruta_as))
     base = next((e for e in entradas if e.get("base")), entradas[0])
@@ -391,6 +399,9 @@ def analizar(ruta_vanilla, ruta_recoloreada, ruta_as, forzar=False):
     if not tiras:
         raise ToolError("No encontré las tiras de colores en la plantilla vanilla.")
     tiras_rgb = {t: [p[:3] for p in leer_tira(van, t[0], t[1])] for t in tiras}
+
+    if sheet_nueva:
+        return _analizar_sheet_nueva(entradas, base, claves, van, rec, tiras, tiras_rgb)
 
     avisos = []
     emparejadas = {}  # clave -> (y, n, orden)
@@ -447,7 +458,8 @@ def analizar(ruta_vanilla, ruta_recoloreada, ruta_as, forzar=False):
         if msg:
             avisos.append(msg)
     if problemas:
-        raise ToolError("La plantilla vanilla no coincide con la base de este .as. " + " ".join(problemas))
+        raise ToolError("La plantilla vanilla no coincide con la base de este .as. " + " ".join(problemas)
+                        + " Si esta plantilla es una sheet nueva (otra separación de colores), marca «Sheet nueva».")
     for t in tiras:
         if t not in usadas:
             avisos.append("La plantilla tiene una tira de %d colores que este .as no usa; se ignora." % t[1])
@@ -481,6 +493,82 @@ def analizar(ruta_vanilla, ruta_recoloreada, ruta_as, forzar=False):
         "recoloreada": rec,
         "nuevas": nuevas,
         "avisos": avisos,
+    }
+
+
+def _analizar_sheet_nueva(entradas, base, claves, van, rec, tiras, tiras_rgb):
+    """Modo «sheet nueva»: los "colors" salen de la plantilla vanilla elegida, no de la base del .as.
+    La tira más larga son los sprites del juego (paletteSwap) y la más corta el retrato / HUD (paletteSwapPA)."""
+    avisos = []
+    if len(tiras) < len(claves):
+        faltan = [ETIQUETAS[c] for c in claves[len(tiras):]]
+        raise ToolError("La plantilla vanilla tiene %d tira(s) de colores y este .as necesita %d (falta: %s)."
+                        % (len(tiras), len(claves), ", ".join(faltan)))
+    # más larga primero; si empatan, la de arriba primero
+    orden_tiras = sorted(tiras, key=lambda t: (-t[1], t[0]))
+    if len(claves) == 2:
+        asignacion = {"paletteSwap": orden_tiras[0], "paletteSwapPA": orden_tiras[1]}
+        if orden_tiras[0][1] == orden_tiras[1][1]:
+            avisos.append("Las dos tiras de la plantilla tienen el mismo largo (%d colores). Asigné la de arriba a «%s» "
+                          "y la de abajo a «%s»; revisa que sea así." % (orden_tiras[0][1], ETIQUETAS["paletteSwap"], ETIQUETAS["paletteSwapPA"]))
+    elif claves[0] == "paletteSwapPA":
+        asignacion = {"paletteSwapPA": orden_tiras[-1]}
+    else:
+        asignacion = {"paletteSwap": orden_tiras[0]}
+    usadas = set(asignacion.values())
+    for t in tiras:
+        if t not in usadas:
+            avisos.append("La plantilla tiene una tira de %d colores que este .as no usa; se ignora." % t[1])
+
+    emparejadas = {}
+    nuevas = {}
+    for clave in claves:
+        t = asignacion[clave]
+        emparejadas[clave] = (t[0], t[1], list(range(t[1])))
+        colores_van = [rgb_a_int(c) for c in tiras_rgb[t]]
+        pix = leer_tira(rec, t[0], t[1])
+        if any(p[3] < 255 for p in pix):
+            avisos.append("La tira de «%s» tiene píxeles transparentes; se guardarán opacos." % ETIQUETAS[clave])
+        valores = [rgb_a_int(p[:3]) for p in pix]
+        if len(set(colores_van)) < len(colores_van):
+            avisos.append("La tira VANILLA de «%s» tiene colores repetidos (%d de %d); el juego cambiaría los dos por igual."
+                          % (ETIQUETAS[clave], len(colores_van) - len(set(colores_van)), len(colores_van)))
+        if valores == colores_van:
+            avisos.append("La tira de «%s» es idéntica a la vanilla (¿olvidaste recolorearla?)." % ETIQUETAS[clave])
+        nuevas[clave] = (colores_van, valores)
+
+    distintas = [c for c in claves if list(base[c]["colors"]) != nuevas[c][0]]
+    if not distintas:
+        avisos.append("Esta plantilla coincide con la base del .as; no hacía falta marcar «Sheet nueva».")
+    else:
+        avisos.append("Sheet nueva: se usan los colores de esta plantilla (%s). La base del .as tiene %s."
+                      % (", ".join("%s: %d" % (ETIQUETAS[c], len(nuevas[c][0])) for c in claves),
+                         ", ".join("%s: %d" % (ETIQUETAS[c], len(base[c]["colors"])) for c in claves)))
+
+    otras = [e for e in entradas if e is not base and "info" in e]
+    usan = [e for e in otras if all(c in e and e[c].get("colors") == nuevas[c][0] for c in claves)]
+    if distintas and otras and not usan:
+        avisos.append("Es la primera paleta con esta sheet: las otras %d paletas del .as siguen con los colores de la sheet "
+                      "anterior. Si ya cambiaste los sprites del juego, tendrás que rehacerlas con la sheet nueva." % len(otras))
+    elif usan:
+        avisos.append("Ya hay %d paleta(s) con esta misma sheet: %s." % (len(usan), ", ".join("«%s»" % e["info"] for e in usan[:6])))
+    for e in usan:
+        if all(e[c].get("replacements") == nuevas[c][1] for c in claves):
+            avisos.append("Ya existe una paleta con exactamente estos colores: «%s»." % e["info"])
+            break
+
+    return {
+        "entradas": entradas,
+        "nombres": [e.get("info") for e in entradas if "info" in e],
+        "claves": claves,
+        "tiras": emparejadas,
+        "vanilla": van,
+        "recoloreada": rec,
+        "nuevas": nuevas,
+        "avisos": avisos,
+        "sheet_nueva": True,
+        "sheet_primera": bool(distintas and otras and not usan),
+        "otras_paletas": len(otras),
     }
 
 
@@ -521,7 +609,8 @@ def aplicar(ruta_as, nombre, resultado, reemplazar=False, dir_respaldos=DIR_RESP
             raise ToolError("Algo salió mal al preparar el archivo; no lo toco.")
     nueva_entrada = despues[indice]
     for clave in resultado["claves"]:
-        if nueva_entrada[clave]["replacements"] != resultado["nuevas"][clave][1]:
+        if (nueva_entrada[clave]["replacements"] != resultado["nuevas"][clave][1]
+                or nueva_entrada[clave]["colors"] != resultado["nuevas"][clave][0]):
             raise ToolError("Algo salió mal al preparar el archivo; no lo toco.")
 
     os.makedirs(dir_respaldos, exist_ok=True)
@@ -581,6 +670,7 @@ def main_gui():
             self.v_as = tk.StringVar(value=self.config.get("as", ""))
             self.v_nombre = tk.StringVar(value="")
             self.v_forzar = tk.BooleanVar(value=False)
+            self.v_nueva = tk.BooleanVar(value=False)
 
             marco = tk.Frame(root, padx=12, pady=10)
             marco.pack(fill="both", expand=True)
@@ -603,6 +693,8 @@ def main_gui():
             else:
                 self.v_nombre.trace("w", cambio)
 
+            tk.Checkbutton(marco, text="Sheet nueva (usar los colores de esta plantilla vanilla aunque no coincidan con la base del .as)",
+                           variable=self.v_nueva, command=self.cambio_sheet_nueva, anchor="w").pack(fill="x")
             tk.Checkbutton(marco, text="Emparejar por posición (ignorar diferencias entre los colores de la plantilla y los del .as)",
                            variable=self.v_forzar, command=self.refrescar, anchor="w").pack(fill="x")
             self.l_estado = tk.Label(marco, text="", anchor="w", justify="left", wraplength=860)
@@ -614,6 +706,7 @@ def main_gui():
             self.b_aplicar.pack(pady=6)
             self.t_log = tk.Text(marco, height=9, state="disabled", wrap="word")
             self.t_log.pack(fill="both", expand=True)
+            self._cargar_recordados()
             self.refrescar()
 
         def _fila(self, padre, etiqueta, variable, comando):
@@ -638,10 +731,31 @@ def main_gui():
                 guardar_config(self.config)
                 self.refrescar()
 
-        def elegir_vanilla(self):
-            self._elegir("Plantilla vanilla", [("PNG", "*.png")], self.v_vanilla, "png")
+        def _cargar_recordados(self):
+            """Cada .as recuerda su propia plantilla vanilla y si usa «sheet nueva»."""
+            ruta = self.v_as.get()
+            if not ruta:
+                return
+            v = self.config.get("vanillas", {}).get(ruta)
+            if v:
+                self.v_vanilla.set(v)
+            self.v_nueva.set(bool(self.config.get("sheet_nueva", {}).get(ruta, False)))
+
+        def _recordar(self):
+            ruta = self.v_as.get()
+            if ruta:
+                self.config.setdefault("vanillas", {})[ruta] = self.v_vanilla.get()
+                self.config.setdefault("sheet_nueva", {})[ruta] = bool(self.v_nueva.get())
             self.config["vanilla"] = self.v_vanilla.get()
             guardar_config(self.config)
+
+        def cambio_sheet_nueva(self):
+            self._recordar()
+            self.refrescar()
+
+        def elegir_vanilla(self):
+            self._elegir("Plantilla vanilla", [("PNG", "*.png")], self.v_vanilla, "png")
+            self._recordar()
 
         def elegir_recolor(self):
             self._elegir("Plantilla recoloreada", [("PNG", "*.png")], self.v_recolor, "png")
@@ -651,6 +765,8 @@ def main_gui():
                          self.v_as, "as")
             self.config["as"] = self.v_as.get()
             guardar_config(self.config)
+            self._cargar_recordados()
+            self.refrescar()
 
         def refrescar(self):
             self.resultado = None
@@ -661,7 +777,7 @@ def main_gui():
                 return
             try:
                 self.resultado = analizar(self.v_vanilla.get(), self.v_recolor.get(), self.v_as.get(),
-                                          self.v_forzar.get())
+                                          self.v_forzar.get(), self.v_nueva.get())
             except ToolError as e:
                 self.l_estado.configure(text="✗ " + str(e), fg="#b00020")
                 self.actualizar_boton()
@@ -704,6 +820,10 @@ def main_gui():
                 if not messagebox.askyesno(TITULO, "Ya existe una paleta llamada «%s».\n¿Quieres reemplazarla?" % nombre):
                     return
                 reemplazar = True
+            if self.resultado.get("sheet_primera") and not messagebox.askyesno(
+                    TITULO, "Es la primera paleta con esta sheet nueva.\n\nLas otras %d paletas de este .as siguen con los colores "
+                            "de la sheet anterior.\n¿Añadirla de todos modos?" % self.resultado["otras_paletas"]):
+                return
             try:
                 accion, indice, respaldo = aplicar(self.v_as.get(), nombre, self.resultado, reemplazar)
             except ToolError as e:
@@ -725,14 +845,15 @@ def main_gui():
 # Consola
 # ----------------------------------------------------------------------------
 def main_cli(argv):
-    args = [a for a in argv if a not in ("--reemplazar", "--forzar")]
+    args = [a for a in argv if a not in ("--reemplazar", "--forzar", "--sheet-nueva")]
     reemplazar = "--reemplazar" in argv
     forzar = "--forzar" in argv
+    sheet_nueva = "--sheet-nueva" in argv
     if len(args) != 4:
-        print('Uso: python paletas_tool.py --cli VANILLA.png RECOLOREADA.png archivo.as "Nombre" [--reemplazar] [--forzar]')
+        print('Uso: python paletas_tool.py --cli VANILLA.png RECOLOREADA.png archivo.as "Nombre" [--reemplazar] [--forzar] [--sheet-nueva]')
         return 2
     try:
-        r = analizar(args[0], args[1], args[2], forzar)
+        r = analizar(args[0], args[1], args[2], forzar, sheet_nueva)
         for a in r["avisos"]:
             print("Aviso:", a)
         accion, indice, respaldo = aplicar(args[2], args[3], r, reemplazar)
