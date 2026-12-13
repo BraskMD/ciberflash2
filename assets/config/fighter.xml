@@ -1186,4 +1186,7 @@ fs_cutin = "assets/char_triangle/shovelknight_triangle.png"
 	<fighter id="Chorizard" alternateID="" charName="Hinata resprite" cssName="Hinata resprite" info="" txtNumber="12">
 		<resource portrait="assets/char_portrait/Chorizard.png" icon="assets/char_icon/Chorizard_css.png" fs_cutin="assets/char_triangle/Chorizard_triangle.png" costume_data=""/>
 	</fighter>
+	<fighter id="mierdazard" alternateID="" charName="sakuraresprite" cssName="sakuraresprite" info="" txtNumber="12">
+		<resource portrait="assets/char_portrait/mierdazard.png" icon="assets/char_icon/mierdazard_css.png" fs_cutin="assets/char_triangle/mierdazard_triangle.png" costume_data=""/>
+	</fighter>
 </fighter_config>
