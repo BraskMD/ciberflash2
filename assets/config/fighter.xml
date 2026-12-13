@@ -1180,4 +1180,10 @@ fs_cutin = "assets/char_triangle/shovelknight_triangle.png"
 	<fighter id="michael" alternateID="" charName="Michael Jackson" cssName="MICHAEL JACKSON" info="" txtNumber="12">
 		<resource portrait="assets/char_portrait/michael.png" icon="assets/char_icon/michael_css.png" fs_cutin="assets/char_triangle/michael_triangle.png" costume_data=""/>
 	</fighter>
+	<fighter id="WEEGEE" alternateID="" charName="Weegee" cssName="WEEGEE" info="" txtNumber="12">
+		<resource portrait="assets/char_portrait/WEEGEE.png" icon="assets/char_icon/WEEGEE_css.png" fs_cutin="assets/char_triangle/WEEGEE_triangle.png" costume_data=""/>
+	</fighter>
+	<fighter id="Chorizard" alternateID="" charName="Hinata resprite" cssName="Hinata resprite" info="" txtNumber="12">
+		<resource portrait="assets/char_portrait/Chorizard.png" icon="assets/char_icon/Chorizard_css.png" fs_cutin="assets/char_triangle/Chorizard_triangle.png" costume_data=""/>
+	</fighter>
 </fighter_config>
